@@ -11,6 +11,8 @@ const signToken = (usuario) =>
       nome: usuario.nome,
       email: usuario.email,
       role: usuario.role || 'SOLICITANTE',
+      tecnico_id: usuario.tecnico_id,
+      solicitante_id: usuario.solicitante_id,
     },
     secret,
     { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }

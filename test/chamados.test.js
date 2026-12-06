@@ -7,6 +7,75 @@ const { deleteRecord } = require('../src/config/database');
 
 const secret = process.env.JWT_SECRET || 'helpdesk-dev-secret';
 
+test('login, filtros, permissões e escopo dos dados', async () => {
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}/api`;
+
+  const requisitar = async (caminho, token, metodo = 'GET', corpo) => {
+    const resposta = await fetch(`${baseUrl}${caminho}`, {
+      method: metodo,
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(corpo ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(corpo ? { body: JSON.stringify(corpo) } : {}),
+    });
+    const contentType = resposta.headers.get('content-type') || '';
+    return {
+      status: resposta.status,
+      dados: resposta.status === 204
+        ? null
+        : contentType.includes('application/json') ? await resposta.json() : await resposta.text(),
+    };
+  };
+
+  const autenticar = async (email, senha) => {
+    const resposta = await requisitar('/auth/login', null, 'POST', { email, senha });
+    return resposta.dados?.token;
+  };
+
+  try {
+    assert.equal((await requisitar('/auth/login', null, 'POST', {
+      email: 'admin@helpdesk.com', senha: 'senha-incorreta',
+    })).status, 401);
+    assert.equal((await requisitar('/chamados')).status, 401);
+    assert.equal((await requisitar('/register', null, 'POST', {})).status, 404);
+
+    const solicitanteToken = await autenticar('solicitante@helpdesk.com', '123456');
+    assert.ok(solicitanteToken);
+    const usuarioAtual = await requisitar('/auth/me', solicitanteToken);
+    assert.equal(usuarioAtual.status, 200);
+    assert.equal(usuarioAtual.dados.usuario.senha, undefined);
+
+    const filtrados = await requisitar('/chamados?status=ABERTO&prioridade=ALTA', solicitanteToken);
+    assert.equal(filtrados.status, 200);
+    assert.ok(filtrados.dados.length > 0);
+    assert.ok(filtrados.dados.every((chamado) =>
+      chamado.status === 'ABERTO' && chamado.prioridade === 'ALTA' && chamado.solicitante_id === 1
+    ));
+    assert.equal((await requisitar('/solicitantes', solicitanteToken)).status, 403);
+
+    const tecnicoToken = await autenticar('tecnico@helpdesk.com', '123456');
+    const chamadosTecnico = await requisitar('/chamados', tecnicoToken);
+    assert.ok(chamadosTecnico.dados.every((chamado) => chamado.tecnico_id === 1));
+    const relatorio = await requisitar('/relatorios/status', tecnicoToken);
+    assert.equal(relatorio.status, 200);
+    assert.equal(relatorio.dados.ABERTO, chamadosTecnico.dados.filter((item) => item.status === 'ABERTO').length);
+
+    const adminToken = await autenticar('admin@helpdesk.com', '123456');
+    assert.equal((await requisitar('/solicitantes/1', adminToken, 'DELETE')).status, 409);
+    const novo = await requisitar('/solicitantes', adminToken, 'POST', {
+      nome: 'Solicitante removível',
+      email: `removivel-${Date.now()}@helpdesk.com`,
+    });
+    assert.equal(novo.status, 201);
+    assert.equal((await requisitar(`/solicitantes/${novo.dados.id}`, adminToken, 'DELETE')).status, 204);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
 test('fluxo completo de abertura, atribuição, atendimento e conclusão de chamado', async () => {
   const server = http.createServer(app);
   let chamadoId;

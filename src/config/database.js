@@ -27,6 +27,24 @@ const ensureSeed = () => {
       senha: senhaPadrao,
       role: 'ADMIN',
       ativo: true,
+    },
+    {
+      id: 2,
+      nome: 'Técnico Admin',
+      email: 'tecnico@helpdesk.com',
+      senha: senhaPadrao,
+      role: 'TECNICO',
+      tecnico_id: 1,
+      ativo: true,
+    },
+    {
+      id: 3,
+      nome: 'Solicitante Padrão',
+      email: 'solicitante@helpdesk.com',
+      senha: senhaPadrao,
+      role: 'SOLICITANTE',
+      solicitante_id: 1,
+      ativo: true,
     }
   );
 
@@ -179,6 +197,20 @@ const runFallbackQuery = async (sql, params = []) => {
         const value = parseValue(params[0]);
         rows = rows.filter((item) => String(item[field]) === String(value));
       }
+    }
+
+    const groupMatch = normalized.match(/group\s+by\s+([\w.]+)/i);
+    if (groupMatch && /count\s*\(\s*\*\s*\)/i.test(normalized)) {
+      const field = groupMatch[1].split('.').pop();
+      const agrupado = rows.reduce((acc, item) => {
+        const key = item[field];
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      }, {});
+      return Object.entries(agrupado).map(([key, quantidade]) => ({
+        [field]: key,
+        quantidade,
+      }));
     }
 
     return rows;

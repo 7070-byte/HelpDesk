@@ -6,13 +6,42 @@ const statusPermitidos = ['ABERTO', 'EM_ATENDIMENTO', 'CONCLUIDO'];
 
 const papelDoUsuario = (req) => String(req.usuario?.role || req.usuario?.papel || 'SOLICITANTE').toUpperCase();
 const temCampo = (objeto, campo) => Object.prototype.hasOwnProperty.call(objeto, campo);
+const podeVisualizar = (req, chamado) => {
+  const papel = papelDoUsuario(req);
+  if (papel === 'ADMIN') return true;
+  if (papel === 'TECNICO') {
+    return Number(chamado.tecnico_id) === Number(req.usuario?.tecnico_id || req.usuario?.id);
+  }
+  return Number(chamado.solicitante_id) === Number(req.usuario?.solicitante_id || req.usuario?.id);
+};
 
-exports.listar = (req, res) => res.json(listRecords(tableName));
+exports.listar = (req, res) => {
+  const status = req.query.status === undefined ? null : String(req.query.status).trim().toUpperCase();
+  const prioridade = req.query.prioridade === undefined ? null : String(req.query.prioridade).trim().toUpperCase();
+
+  if (status && !statusPermitidos.includes(status)) {
+    return res.status(400).json({ message: 'Status inválido.' });
+  }
+  if (prioridade && !prioridades.includes(prioridade)) {
+    return res.status(400).json({ message: 'Prioridade inválida.' });
+  }
+
+  const chamados = listRecords(tableName).filter((item) => podeVisualizar(req, item));
+  const filtrados = chamados.filter((item) =>
+    (!status || String(item.status).toUpperCase() === status) &&
+    (!prioridade || String(item.prioridade).toUpperCase() === prioridade)
+  );
+  return res.json(filtrados);
+};
 
 exports.buscarPorId = (req, res) => {
   const item = findById(tableName, req.params.id);
 
   if (!item) {
+    return res.status(404).json({ message: 'Registro não encontrado.' });
+  }
+
+  if (!podeVisualizar(req, item)) {
     return res.status(404).json({ message: 'Registro não encontrado.' });
   }
 

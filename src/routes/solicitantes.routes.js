@@ -6,8 +6,8 @@ const autorizar = require('../middlewares/autorizar');
 const router = express.Router();
 
 router.use(autenticar);
-router.get('/', autorizar(['ADMIN', 'TECNICO', 'SOLICITANTE']), controller.listar);
-router.get('/:id', autorizar(['ADMIN', 'TECNICO', 'SOLICITANTE']), controller.buscarPorId);
+router.get('/', autorizar(['ADMIN']), controller.listar);
+router.get('/:id', autorizar(['ADMIN']), controller.buscarPorId);
 router.post('/', autorizar(['ADMIN']), controller.criar);
 router.put('/:id', autorizar(['ADMIN']), controller.atualizar);
 router.delete('/:id', autorizar(['ADMIN']), controller.remover);

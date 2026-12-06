@@ -5,6 +5,7 @@ const solicitantesRoutes = require('./routes/solicitantes.routes');
 const categoriasRoutes = require('./routes/categorias.routes');
 const chamadosRoutes = require('./routes/chamados.routes');
 const relatoriosRoutes = require('./routes/relatorios.routes');
+const autenticar = require('./middlewares/autenticar');
 
 const app = express();
 
@@ -21,7 +22,7 @@ app.use((req, res, next) => {
   return next();
 });
 
-app.get('/health', (req, res) => {
+app.get('/health', autenticar, (req, res) => {
   res.json({ ok: true, service: 'helpdesk-api', timestamp: new Date().toISOString() });
 });
 

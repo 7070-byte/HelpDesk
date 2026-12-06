@@ -48,6 +48,15 @@ exports.remover = (req, res) => {
     return res.status(404).json({ message: 'Registro não encontrado.' });
   }
 
+  const possuiChamados = listRecords('chamados').some((chamado) => Number(chamado.solicitante_id) === Number(item.id));
+  const possuiContas = listRecords('usuarios').some((usuario) =>
+    Number(usuario.solicitante_id) === Number(item.id) ||
+    (String(usuario.role).toUpperCase() === 'SOLICITANTE' && String(usuario.email).toLowerCase() === String(item.email).toLowerCase())
+  );
+  if (possuiChamados || possuiContas) {
+    return res.status(409).json({ message: 'Não é possível excluir um solicitante com chamados ou contas vinculados.' });
+  }
+
   const removido = deleteRecord(tableName, req.params.id);
 
   return removido
